@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Sliding Puzzle Game 🧩</title>
+
+<style>
+
+body{
+    font-family: Arial;
+    text-align: center;
+    background: lightblue;
+    overflow-x: hidden;
+}
+
+/* TITLE */
+h1{
+    margin-top: 20px;
+    color: #ba96f1;
+    font-family: 'Courier New', Courier, monospace;
+    font-size: 50px;
+
+    animation: floatTitle 5s ease-in-out infinite;
+
+    text-shadow:
+        0 0 5px #ba96f1,
+        0 0 10px #ba96f1,
+        0 0 20px #ba96f1,
+        0 0 40px #ba96f1;
+}
+
+@keyframes floatTitle{
+    0%{ transform: translateY(0px); }
+    50%{ transform: translateY(-8px); }
+    100%{ transform: translateY(0px); }
+}
+
+/* SUBTITLE */
+.subtitle{
+    color: #dfa9dd;
+    font-family: 'Courier New', Courier, monospace;
+    font-size: 25px;
+
+    animation: floatSub 4s ease-in-out infinite;
+
+    text-shadow:
+        0 0 5px #dfa9dd,
+        0 0 15px #ba96f1;
+}
+
+@keyframes floatSub{
+    0%{ transform: translateY(0px); }
+    50%{ transform: translateY(-5px); }
+    100%{ transform: translateY(0px); }
+}
+
+/* PUZZLE */
+#puzzle{
+    width: 300px;
+    height: 300px;
+    margin: 20px auto;
+    position: relative;
+}
+
+/* TILE FLOAT */
+@keyframes tileFloat{
+    0%{ transform: translateY(0px); }
+    50%{ transform: translateY(-4px); }
+    100%{ transform: translateY(0px); }
+}
+
+/* TILE */
+.tile{
+    position: absolute;
+
+    width: 95px;
+    height: 95px;
+
+    border: 2px solid rgb(8,75,120);
+    background-color: rgb(125,113,205);
+    color: #dfa9dd;
+
+    font-size: 40px;
+
+    display:flex;
+    justify-content:center;
+    align-items:center;
+
+    cursor:pointer;
+    border-radius:15px;
+
+    transition: all 0.25s ease;
+
+    animation: tileFloat 4s ease-in-out infinite;
+
+    text-shadow:
+        0 0 5px #dfa9dd,
+        0 0 10px #dfa9dd;
+}
+
+/* HOVER */
+.tile:hover{
+    background: rgb(179,138,236);
+}
+
+/* MOVABLE GLOW */
+.movable:hover{
+    border: 2px solid rgb(179,138,236);
+
+    box-shadow:
+        0 0 10px rgb(179,138,236),
+        0 0 20px rgb(179,138,236),
+        0 0 40px rgb(179,138,236);
+
+    transform: scale(1.07);
+}
+
+/* EMPTY */
+.empty{
+    opacity:0;
+}
+
+/* BUTTON */
+button{
+    padding:10px 20px;
+    font-size:20px;
+
+    border: 2px solid rgb(150,98,187);
+    border-radius:10px;
+
+    background-color:#ba96f1;
+    color:white;
+
+    cursor:pointer;
+
+    font-family:'Courier New', Courier, monospace;
+
+    transition: all 0.2s ease;
+}
+
+button:hover{
+    background: rgb(197,159,249);
+
+    box-shadow:
+        0 0 10px rgb(179,138,236),
+        0 0 20px rgb(179,138,236);
+
+    transform: scale(1.05);
+}
+
+/* PARTICLES */
+.particle{
+    position:absolute;
+    width:10px;
+    height:10px;
+    border-radius:50%;
+    background: rgb(179,138,236);
+
+    box-shadow:
+        0 0 10px rgb(179,138,236),
+        0 0 20px rgb(179,138,236);
+
+    pointer-events:none;
+
+    animation: explode 1s ease-out forwards;
+}
+
+@keyframes explode{
+    0%{
+        transform: translate(0,0) scale(1);
+        opacity:1;
+    }
+    100%{
+        transform: translate(var(--x),var(--y)) scale(0);
+        opacity:0;
+    }
+}
+
+</style>
+</head>
+<body>
+
+<h1>Sliding Puzzle 🧩</h1>
+
+<p class="subtitle">Arrange numbers from 1 to 8</p>
+
+<div id="puzzle"></div>
+
+<button onclick="shuffle()">Shuffle</button>
+
+<script>
+
+/* SOUND */
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+function playClick(){
+
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+
+    osc.frequency.value = 500;
+    gain.gain.value = 0.1;
+
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+
+    osc.start();
+    osc.stop(audioCtx.currentTime + 0.08);
+}
+
+function playWin(){
+
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+
+    osc.frequency.value = 900;
+    gain.gain.value = 0.2;
+
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+
+    osc.start();
+    osc.stop(audioCtx.currentTime + 0.4);
+}
+
+/* PARTICLE EXPLOSION */
+function explosion(){
+
+    const puzzle = document.getElementById("puzzle");
+    const rect = puzzle.getBoundingClientRect();
+
+    for(let i=0;i<40;i++){
+
+        const p=document.createElement("div");
+
+        p.className="particle";
+
+        const x=(Math.random()-0.5)*400+"px";
+        const y=(Math.random()-0.5)*400+"px";
+
+        p.style.left=rect.width/2+"px";
+        p.style.top=rect.height/2+"px";
+
+        p.style.setProperty("--x",x);
+        p.style.setProperty("--y",y);
+
+        puzzle.appendChild(p);
+
+        setTimeout(()=>p.remove(),1000);
+    }
+}
+
+/* GAME */
+let tiles=[1,2,3,4,5,6,7,8,""];
+
+const puzzle=document.getElementById("puzzle");
+
+function draw(){
+
+    puzzle.innerHTML="";
+
+    const emptyIndex=tiles.indexOf("");
+
+    tiles.forEach((tile,index)=>{
+
+        const div=document.createElement("div");
+
+        div.className="tile";
+
+        div.style.animationDelay=(index*0.1)+"s";
+
+        const row=Math.floor(index/3);
+        const col=index%3;
+
+        div.style.top=(row*100)+"px";
+        div.style.left=(col*100)+"px";
+
+        if(tile===""){
+            div.classList.add("empty");
+        }
+        else{
+
+            div.textContent=tile;
+
+            div.onclick=()=>move(index);
+
+            const validMoves=[
+                emptyIndex-1,
+                emptyIndex+1,
+                emptyIndex-3,
+                emptyIndex+3
+            ];
+
+            if(validMoves.includes(index)){
+                div.classList.add("movable");
+            }
+
+        }
+
+        puzzle.appendChild(div);
+
+    });
+
+}
+
+function move(index){
+
+    const emptyIndex=tiles.indexOf("");
+
+    const validMoves=[
+        index-1,
+        index+1,
+        index-3,
+        index+3
+    ];
+
+    if(validMoves.includes(emptyIndex)){
+
+        playClick();
+
+        [tiles[index],tiles[emptyIndex]]=
+        [tiles[emptyIndex],tiles[index]];
+
+        draw();
+
+        checkWin();
+    }
+}
+
+function shuffle(){
+
+    for(let i=tiles.length-1;i>0;i--){
+
+        const j=Math.floor(Math.random()*(i+1));
+
+        [tiles[i],tiles[j]]=[tiles[j],tiles[i]];
+    }
+
+    draw();
+}
+
+function checkWin(){
+
+    const win=[1,2,3,4,5,6,7,8,""];
+
+    if(JSON.stringify(tiles)===JSON.stringify(win)){
+
+        playWin();
+
+        explosion();
+
+        setTimeout(()=>{
+            alert("🎉 YOU WON!!!");
+        },300);
+    }
+}
+
+draw();
+
+</script>
+
+</body>
+</html>
